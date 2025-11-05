@@ -1,0 +1,39 @@
+name: CI - Build & Run (Docker)
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+    branches: ["main", "master"]
+
+jobs:
+  build-and-run:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Create .env from secrets
+        run: |
+          printf "APP_MESSAGE=%s\n" "${{ secrets.APP_MESSAGE }}" > .env
+          printf "APP_HEALTH=%s\n" "${{ secrets.APP_HEALTH }}" >> .env
+
+      - name: Debug .env
+        run: |
+          echo ".env created:" && ls -l .env
+          echo "First line redacted:" && head -n 1 .env | sed 's/.*/REDACTED/'
+
+      - name: Build and run with docker-compose
+        run: |
+          docker compose up --build -d
+          sleep 5
+          docker ps
+
+      - name: Test routes
+        run: |
+          curl http://localhost:5000/
+          curl http://localhost:5000/health
+
+      - name: Tear down
+        if: always()
+        run: docker compose down
